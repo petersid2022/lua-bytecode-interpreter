@@ -290,13 +290,13 @@ inline void skip_byte(s_String_View *sv) {
   sv->count--;
 }
 
-inline uint8_t poke_next_byte(s_String_View *sv) {
+inline uint8_t return_and_skip_next_byte(s_String_View *sv) {
   uint8_t byte = (uint8_t)*sv->data++;
   sv->count--;
   return byte;
 }
 
-inline s_String_View poke_next_bytes(s_String_View *sv, size_t n) {
+inline s_String_View return_and_skip_next_bytes(s_String_View *sv, size_t n) {
   s_String_View out = sv_from_parts(sv->data, n);
   sv->data += n;
   sv->count -= n;

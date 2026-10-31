@@ -357,11 +357,11 @@ static inline void dump_luac_functions(s_String_View *contents, s_Func_Prototype
   prototype->nested = is_nested;
 
   // get filename's length. dumpSize marks the last byte using |= 0x80
-  int file_name_len = poke_next_byte(contents) & ~0x80;
+  int file_name_len = return_and_skip_next_byte(contents) & ~0x80;
 
   if (file_name_len > 0) {
     // dumpString(D, f->source) used for debug information
-    sv = poke_next_bytes(contents, (size_t)(file_name_len - 1)); /* @main.lua */
+    sv = return_and_skip_next_bytes(contents, (size_t)(file_name_len - 1)); /* @main.lua */
 
     printf("prototype->source: ");
     for (size_t i = 1; i < sv.count; ++i) {
@@ -374,36 +374,36 @@ static inline void dump_luac_functions(s_String_View *contents, s_Func_Prototype
   }
 
   // dumpInt(D, f->linedefined)
-  uint8_t linedefined = poke_next_byte(contents) & ~0x80;
+  uint8_t linedefined = return_and_skip_next_byte(contents) & ~0x80;
   printf("prototype->linedefined: 0x%.2d", linedefined);
   prototype->linedefined = linedefined;
 
   // dumpInt(D, f->lastlinedefined)
-  uint8_t lastlinedefined = poke_next_byte(contents) & ~0x80;
+  uint8_t lastlinedefined = return_and_skip_next_byte(contents) & ~0x80;
   printf("\nprototype->lastlinedefined: 0x%.2d", lastlinedefined);
   prototype->lastlinedefined = lastlinedefined;
 
   // dumpByte(D, f->numparams)
-  uint8_t numparams = poke_next_byte(contents);
+  uint8_t numparams = return_and_skip_next_byte(contents);
   printf("\nprototype->numparams: 0x%.2d", (int)numparams);
   prototype->numparams = (int)numparams;
 
   // dumpByte(D, f->is_vararg)
-  prototype->is_vararg = poke_next_byte(contents);
+  prototype->is_vararg = return_and_skip_next_byte(contents);
   printf("\nprototype->is_vararg: 0x%.2x", prototype->is_vararg);
 
   // dumpByte(D, f->maxstacksize)
-  uint8_t maxstacksize = poke_next_byte(contents);
+  uint8_t maxstacksize = return_and_skip_next_byte(contents);
   printf("\nprototype->maxstacksize: 0x%.2d", (int)maxstacksize);
   prototype->maxstacksize = (int)maxstacksize;
 
   // dumpInt(D, f->sizecode)
-  prototype->sizecode = poke_next_byte(contents) & ~0x80;
+  prototype->sizecode = return_and_skip_next_byte(contents) & ~0x80;
 
   prototype->code = arena_calloc_array(&arena, (size_t)prototype->sizecode, sizeof(*prototype->code));
 
   // dumpVector(D, f->code, f->sizecode);
-  sv = poke_next_bytes(contents, (size_t)prototype->sizecode * sizeof(*prototype->code));
+  sv = return_and_skip_next_bytes(contents, (size_t)prototype->sizecode * sizeof(*prototype->code));
 
   printf("\nprototype->code:\n");
   for (size_t i = 0; i < (size_t)prototype->sizecode; ++i) {
@@ -415,7 +415,7 @@ static inline void dump_luac_functions(s_String_View *contents, s_Func_Prototype
 
 static inline void dump_luac_constants(s_String_View *contents, s_Func_Prototype *prototype) {
   /* dumpInt(D, f->sizek) */
-  int sizek = poke_next_byte(contents) & ~0x80;
+  int sizek = return_and_skip_next_byte(contents) & ~0x80;
 
   prototype->sizek = sizek;
   prototype->constants = arena_calloc_array(&arena, (size_t)prototype->sizek, sizeof(*prototype->constants));
@@ -424,7 +424,7 @@ static inline void dump_luac_constants(s_String_View *contents, s_Func_Prototype
     int size;
     s_String_View sv;
 
-    uint8_t tt = poke_next_byte(contents); /* type tag of a TValue */
+    uint8_t tt = return_and_skip_next_byte(contents); /* type tag of a TValue */
     prototype->constants[i].tt_ = tt;
 
     switch (tt) {
@@ -434,7 +434,7 @@ static inline void dump_luac_constants(s_String_View *contents, s_Func_Prototype
      */
     case LUA_VNUMFLT: /* LUA_VNUMFLT = float numbers */
       printf("LUA_VNUMFLT: ");
-      sv = poke_next_bytes(contents, LUAC_NUM_LEN);
+      sv = return_and_skip_next_bytes(contents, LUAC_NUM_LEN);
       for (size_t i = 0; i < sv.count; ++i) {
         if (i % 1 == 0 && i != 0) {
           printf(" ");
@@ -445,7 +445,7 @@ static inline void dump_luac_constants(s_String_View *contents, s_Func_Prototype
       break;
     case LUA_VNUMINT: /* LUA_VNUMINT = integer numbers */
       printf("LUA_VNUMINT: ");
-      sv = poke_next_bytes(contents, LUAC_INT_LEN);
+      sv = return_and_skip_next_bytes(contents, LUAC_INT_LEN);
       for (size_t i = 0; i < sv.count; ++i) {
         if (i % 1 == 0 && i != 0) {
           printf(" ");
@@ -456,9 +456,9 @@ static inline void dump_luac_constants(s_String_View *contents, s_Func_Prototype
       break;
     case LUA_VSHRSTR: /* LUA_VSHRSTR = short strings */
     case LUA_VLNGSTR: /* LUA_VLNGSTR = long strings */
-      size = poke_next_byte(contents) & ~0x80;
+      size = return_and_skip_next_byte(contents) & ~0x80;
       printf("LUA_VLNGSTR: ");
-      sv = poke_next_bytes(contents, size - 1);
+      sv = return_and_skip_next_bytes(contents, size - 1);
       for (size_t i = 0; i < sv.count; ++i) {
         printf("%c", sv.data[i]);
       }
@@ -476,24 +476,24 @@ static inline void dump_luac_constants(s_String_View *contents, s_Func_Prototype
 
 static inline void dump_luac_upvalues(s_String_View *contents, s_Func_Prototype *prototype) {
   /* dumpInt(D, f->sizeupvalues) */
-  prototype->sizeupvalues = poke_next_byte(contents) & ~0x80;
+  prototype->sizeupvalues = return_and_skip_next_byte(contents) & ~0x80;
   prototype->upvalues = arena_calloc_array(&arena, (size_t)prototype->sizeupvalues, sizeof(*prototype->upvalues));
 
   for (int i = 0; i < prototype->sizeupvalues; i++) {
     /* dumpByte(D, f->upvalues[i].instack) wether or not it's stack allocated
      * (register) */
-    uint8_t instack = poke_next_byte(contents);
+    uint8_t instack = return_and_skip_next_byte(contents);
     printf("prototype->upvalues[%d].instack: 0x%.2x", i, instack);
     prototype->upvalues[i].instack = instack;
 
     /* dumpByte(D, f->upvalues[i].idx) the index of upvalue (in stack or in
      * outer function's list) */
-    uint8_t idx = poke_next_byte(contents);
+    uint8_t idx = return_and_skip_next_byte(contents);
     printf("\nprototype->upvalues[%d].idx: 0x%.2x", i, idx);
     prototype->upvalues[i].idx = idx;
 
     /* dumpByte(D, f->upvalues[i].kind) the kind of corresponding variable */
-    uint8_t kind = poke_next_byte(contents);
+    uint8_t kind = return_and_skip_next_byte(contents);
     printf("\nprototype->upvalues[%d].kind: 0x%.2x", i, kind);
     prototype->upvalues[i].kind = kind;
   }
@@ -503,7 +503,7 @@ static inline void dump_luac_upvalues(s_String_View *contents, s_Func_Prototype 
 
 static inline void dump_luac_prototypes(s_String_View *contents, s_Func_Prototype *prototype) {
   // dumpInt(D, f->sizep)
-  prototype->sizep = poke_next_byte(contents) & ~0x80;
+  prototype->sizep = return_and_skip_next_byte(contents) & ~0x80;
   prototype->p = arena_calloc_array(&arena, (size_t)prototype->sizep, sizeof(s_Func_Prototype *));
 
   for (int i = 0; i < prototype->sizep; i++) {
@@ -511,7 +511,7 @@ static inline void dump_luac_prototypes(s_String_View *contents, s_Func_Prototyp
     child->source = prototype->source;
     child->scopecount = prototype->scopecount + 1;
     prototype->p[i] = child;
-    parse_luac_bytecode(contents, child, true);
+    parse_and_skip_luac_bytecode(contents, child, true);
   }
 }
 
@@ -520,57 +520,57 @@ static inline void dump_luac_debuginfo(s_String_View *contents, s_Func_Prototype
 
   // Since stripping debug info is by default set to 0 (can be enabled via `-s`)
   // dumpInt(D, f->sizelineinfo)
-  prototype->sizelineinfo = poke_next_byte(contents) & ~0x80;
+  prototype->sizelineinfo = return_and_skip_next_byte(contents) & ~0x80;
   prototype->lineinfo = arena_calloc_array(&arena, (size_t)prototype->sizelineinfo, sizeof(*prototype->lineinfo));
 
   // dumpVector(D, f->lineinfo, n);
-  sv = poke_next_bytes(contents, prototype->sizelineinfo);
+  sv = return_and_skip_next_bytes(contents, prototype->sizelineinfo);
   for (int i = 0; i < prototype->sizelineinfo; ++i) {
     prototype->lineinfo[i] = sv.data[i];
   }
 
   // dumpInt(D, f->sizeabslineinfo)
-  prototype->sizeabslineinfo = poke_next_byte(contents) & ~0x80;
+  prototype->sizeabslineinfo = return_and_skip_next_byte(contents) & ~0x80;
   prototype->abslineinfo = arena_calloc_array(&arena, (size_t)prototype->sizeabslineinfo, sizeof(*prototype->abslineinfo));
 
   for (int i = 0; i < prototype->sizeabslineinfo; ++i) {
-    prototype->abslineinfo[i].pc = poke_next_byte(contents) & ~0x80;
-    prototype->abslineinfo[i].line = poke_next_byte(contents) & ~0x80;
+    prototype->abslineinfo[i].pc = return_and_skip_next_byte(contents) & ~0x80;
+    prototype->abslineinfo[i].line = return_and_skip_next_byte(contents) & ~0x80;
   }
 
   // dumpInt(D, f->sizelocvars)
-  prototype->sizelocvars = poke_next_byte(contents) & ~0x80;
+  prototype->sizelocvars = return_and_skip_next_byte(contents) & ~0x80;
   prototype->variables = arena_calloc_array(&arena, (size_t)prototype->sizelocvars, sizeof(*prototype->variables));
 
   for (int i = 0; i < prototype->sizelocvars; ++i) {
-    int size = poke_next_byte(contents) & ~0x80;
+    int size = return_and_skip_next_byte(contents) & ~0x80;
 
     if (size > 0) {
-      sv = poke_next_bytes(contents, (size_t)(size - 1));
+      sv = return_and_skip_next_bytes(contents, (size_t)(size - 1));
       prototype->variables[i].varname = arena_calloc_array(&arena, (size_t)size, sizeof(*prototype->variables[i].varname));
       memcpy(prototype->variables[i].varname, sv.data, sv.count);
     }
 
-    prototype->variables[i].startpc = poke_next_byte(contents) & ~0x80;
-    prototype->variables[i].endpc = poke_next_byte(contents) & ~0x80;
+    prototype->variables[i].startpc = return_and_skip_next_byte(contents) & ~0x80;
+    prototype->variables[i].endpc = return_and_skip_next_byte(contents) & ~0x80;
   }
 
   // dumpInt(D, f->sizeupvalues)
-  int sizeupvaluenames = poke_next_byte(contents) & ~0x80;
+  int sizeupvaluenames = return_and_skip_next_byte(contents) & ~0x80;
   assert(sizeupvaluenames <= prototype->sizeupvalues);
 
   for (int i = 0; i < sizeupvaluenames; ++i) {
-    int size = poke_next_byte(contents) & ~0x80;
+    int size = return_and_skip_next_byte(contents) & ~0x80;
 
     if (size > 0) {
-      sv = poke_next_bytes(contents, (size_t)(size - 1));
+      sv = return_and_skip_next_bytes(contents, (size_t)(size - 1));
       prototype->upvalues[i].name = arena_calloc_array(&arena, (size_t)size, sizeof(*prototype->upvalues[i].name));
       memcpy(prototype->upvalues[i].name, sv.data, sv.count);
     }
   }
 }
 
-void parse_luac_bytecode(s_String_View *contents, s_Func_Prototype *prototype, bool is_nested) {
+void parse_and_skip_luac_bytecode(s_String_View *contents, s_Func_Prototype *prototype, bool is_nested) {
   printf("\n----[%d]----\n\n", prototype->scopecount);
   dump_luac_functions(contents, prototype, is_nested);
   dump_luac_constants(contents, prototype);
@@ -580,7 +580,7 @@ void parse_luac_bytecode(s_String_View *contents, s_Func_Prototype *prototype, b
   dump_luac_instructions(prototype);
 }
 
-void print_luac_metadata(s_String_View *contents) {
+void parse_and_skip_luac_metadata(s_String_View *contents) {
   s_String_View sv;
 
   for (size_t i = 0; i <= contents->count; i += 16) {
@@ -602,7 +602,7 @@ void print_luac_metadata(s_String_View *contents) {
 
   /* dumpLiteral(D, LUA_SIGNATURE) since it's a string literal the last byte is
    * a null terminator, which we strip */
-  sv = poke_next_bytes(contents, HEADER_SIGNATURE_LEN);
+  sv = return_and_skip_next_bytes(contents, HEADER_SIGNATURE_LEN);
 
   printf("\nLUA_SIGNATURE: ");
   for (size_t i = 0; i < sv.count; ++i) {
@@ -614,13 +614,13 @@ void print_luac_metadata(s_String_View *contents) {
   }
 
   // dumpByte(D, LUAC_VERSION) used for detecting version mismatch
-  printf("\nLUAC_VERSION: 0x%.2x", poke_next_byte(contents));
+  printf("\nLUAC_VERSION: 0x%.2x", return_and_skip_next_byte(contents));
 
   // dumpByte(D, LUAC_FORMAT) used for detecting format mismatch
-  printf("\nLUAC_FORMAT: 0x%.2x", poke_next_byte(contents));
+  printf("\nLUAC_FORMAT: 0x%.2x", return_and_skip_next_byte(contents));
 
   // dumpLiteral(D, LUAC_DATA) "\x19\x93\r\n\x1a\n" used for ERROR correction
-  sv = poke_next_bytes(contents, LUAC_DATA_LEN);
+  sv = return_and_skip_next_bytes(contents, LUAC_DATA_LEN);
 
   printf("\nLUAC_DATA: ");
   for (size_t i = 0; i < sv.count; ++i) {
@@ -632,12 +632,12 @@ void print_luac_metadata(s_String_View *contents) {
   }
 
   // check for any size mismatch
-  printf("\nsizeof(Instruction): 0x%.2x", poke_next_byte(contents));
-  printf("\nsizeof(lua_Integer): 0x%.2x", poke_next_byte(contents));
-  printf("\nsizeof(lua_Number): 0x%.2x", poke_next_byte(contents));
+  printf("\nsizeof(Instruction): 0x%.2x", return_and_skip_next_byte(contents));
+  printf("\nsizeof(lua_Integer): 0x%.2x", return_and_skip_next_byte(contents));
+  printf("\nsizeof(lua_Number): 0x%.2x", return_and_skip_next_byte(contents));
 
   // dumpInteger(D, LUAC_INT) used for detecting integer format mismatch
-  sv = poke_next_bytes(contents, LUAC_INT_LEN);
+  sv = return_and_skip_next_bytes(contents, LUAC_INT_LEN);
 
   printf("\nLUAC_INT: ");
   for (size_t i = 0; i < sv.count; ++i) {
@@ -649,7 +649,7 @@ void print_luac_metadata(s_String_View *contents) {
   }
 
   // dumpNumber(D, LUAC_NUM) used for detecting floating format mismatch
-  sv = poke_next_bytes(contents, LUAC_NUM_LEN);
+  sv = return_and_skip_next_bytes(contents, LUAC_NUM_LEN);
 
   printf("\nLUAC_NUM: ");
   for (size_t i = 0; i < sv.count; ++i) {
@@ -662,15 +662,15 @@ void print_luac_metadata(s_String_View *contents) {
 
   // dumpByte(&D, f->sizeupvalues) upvalues are equivalent of C variables
   // Used for Lua closures. READ: https://www.lua.org/pil/27.3.3.html
-  printf("\nsizeof(upvalues): 0x%.2x\n", poke_next_byte(contents));
+  printf("\nsizeof(upvalues): 0x%.2x\n", return_and_skip_next_byte(contents));
 }
 
 void run(s_String_Builder *contents) {
   s_String_View sv = sv_from_sb(contents);
   s_Func_Prototype *proto = new_luac_prototype();
 
-  print_luac_metadata(&sv);
-  parse_luac_bytecode(&sv, proto, false);
+  parse_and_skip_luac_metadata(&sv);
+  parse_and_skip_luac_bytecode(&sv, proto, false);
 
   for (int pc = 0; pc < proto->sizecode; pc++) {
     uint32_t code = proto->code[pc];
@@ -687,7 +687,9 @@ void run(s_String_Builder *contents) {
       uint32_t A = GET_A(code);
       uint32_t Bx = GET_Bx(code);
 
-      if ((memory[A + 2] > 0 && memory[A] > memory[A + 1]) || (memory[A + 2] < 0 && memory[A] < memory[A + 1])) {
+      bool a = (memory[A + 2] > 0 && memory[A] > memory[A + 1]);
+      bool b = (memory[A + 2] < 0 && memory[A] < memory[A + 1]);
+      if (a || b) {
         pc += Bx;
       }
 

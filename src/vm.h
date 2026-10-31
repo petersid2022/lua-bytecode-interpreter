@@ -233,8 +233,8 @@ typedef struct s_Func_Prototype {
 } s_Func_Prototype;
 
 /* https://www.lua.org/source/5.4/ldump.c.html#luaU_dump */
-extern void parse_luac_bytecode(s_String_View *, s_Func_Prototype *, bool);
-extern void print_luac_metadata(s_String_View *);
+extern void parse_and_skip_luac_bytecode(s_String_View *, s_Func_Prototype *, bool);
+extern void parse_and_skip_luac_metadata(s_String_View *);
 extern void run(s_String_Builder *);
 
 #endif // INSTRUCTIONS_H__

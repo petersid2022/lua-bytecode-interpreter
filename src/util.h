@@ -105,8 +105,8 @@ extern void *arena_calloc_array(s_Arena *, size_t, size_t);
 extern void print_binary(const uint32_t);
 
 extern void skip_byte(s_String_View *);
-extern uint8_t poke_next_byte(s_String_View *);
-extern s_String_View poke_next_bytes(s_String_View *, size_t);
+extern uint8_t return_and_skip_next_byte(s_String_View *);
+extern s_String_View return_and_skip_next_bytes(s_String_View *, size_t);
 
 extern bool parse_command_line_args(int argc, char **argv);
 extern bool read_lua_file_to_memory(const char *, s_String_Builder *);
